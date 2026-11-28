@@ -22,8 +22,9 @@ only prompt commands are read. `parseFrontmatter` removes metadata.
 `disableSubmit`, and render requests implement draft editing.
 The registry is refreshed on Tab because `resources_discover` follows startup.
 Bodies and failed reads are cached until reload or a different winning path.
-Pi 1.6.1 compatibility: no render overrides or mutation of cached render arrays;
-unhandled keys (including completion-menu Enter) still reach the prior editor.
+Only snippet Tab is intercepted. The editor still handles Enter and Alt+Enter,
+including Pi 1.7.0's follow-up completion behavior. The extension renders no
+keybinding hints and does not override editor rendering.
 Expansion inserts directly into the editor and requests its own render; Pi's
 `setEditorText`/`pasteToEditor` repaint fix does not replace that request.
 The extension does not manage `/tree` navigation or prompt history.
