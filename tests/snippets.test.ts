@@ -111,20 +111,23 @@ test("completion uses the current registry on each Tab", () => {
 	assert.equal(e.getText(), "new prompt");
 });
 
-test("expansion bypasses app shortcuts and honors the explicit deletion fallback with remapped keys", () => {
+test("expansion bypasses app shortcuts and user key remaps", () => {
 	const previous = getKeybindings();
-	setKeybindings(new KeybindingsManager(TUI_KEYBINDINGS, { "tui.editor.deleteCharBackward": [], "tui.input.submit": "shift+backspace" }));
+	const remapped = new KeybindingsManager(TUI_KEYBINDINGS, {
+		"tui.editor.deleteCharBackward": [],
+		"tui.input.submit": ["backspace", "shift+backspace", "escape"],
+	});
+	setKeybindings(remapped);
 	try {
 		class AppEditor extends Editor {
 			override handleInput(): void { assert.fail("Expansion must not invoke application shortcuts"); }
 		}
 		const e = new AppEditor(new HeadlessTUI(terminal), theme);
 		e.setText("Keep snipet:review");
-		e.disableSubmit = true;
 		e.onSubmit = () => assert.fail("No submission allowed");
 		assert.equal(completeOrExpand(e, snippets(["review", "line1\nline2"])), true);
 		assert.equal(e.getText(), "Keep line1\nline2");
-		assert.equal(e.disableSubmit, true);
+		assert.equal(getKeybindings(), remapped);
 	} finally {
 		setKeybindings(previous);
 	}
@@ -154,15 +157,10 @@ test("repeated insertions remain draft edits and preserve earlier expanded conte
 	assert.deepEqual(e.getCursor(), { line: 0, col: 17 });
 });
 
-test("submission state is restored after insertion fails", () => {
-	class FailingEditor extends Editor {
-		override insertTextAtCursor(): void { throw new Error("insertion failed"); }
-	}
-	for (const disabled of [false, true]) {
-		const e = new FailingEditor(new HeadlessTUI(terminal), theme);
-		e.setText("snipet:review");
-		e.disableSubmit = disabled;
-		assert.throws(() => completeOrExpand(e, snippets(["review", "body"])), /insertion failed/);
-		assert.equal(e.disableSubmit, disabled);
-	}
+test("keybindings are restored if deletion fails", () => {
+	const previous = getKeybindings();
+	const e = editor("snipet:review");
+	e.onChange = () => { throw new Error("change failed"); };
+	assert.throws(() => completeOrExpand(e, snippets(["review", "body"])), /change failed/);
+	assert.equal(getKeybindings(), previous);
 });

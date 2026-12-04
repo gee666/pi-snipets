@@ -1,4 +1,6 @@
-import { Editor } from "@earendil-works/pi-tui";
+import { Editor, getKeybindings, KeybindingsManager, setKeybindings, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
+
+const defaultKeybindings = new KeybindingsManager(TUI_KEYBINDINGS);
 
 /** Apply Pi prompt arguments with no supplied values, preserving literal defaults. */
 export function emptyPromptArgs(body: string): string {
@@ -33,18 +35,17 @@ export function completeOrExpand(
 	}
 	const body = snippets.get(name)?.body;
 	if (body === undefined) return false;
-	const disableSubmit = editor.disableSubmit;
-	editor.disableSubmit = true;
+	// These synthetic edits must ignore both app shortcuts and user remaps.
+	const keybindings = getKeybindings();
+	setKeybindings(defaultKeybindings);
 	try {
-		// Bypass app shortcuts. Shift+Backspace is Pi's explicit deletion fallback.
 		Editor.prototype.handleInput.call(editor, "\x1b");
 		for (const _ of new Intl.Segmenter().segment(match[0])) {
-			Editor.prototype.handleInput.call(editor, "\x1b[127;2u");
+			Editor.prototype.handleInput.call(editor, "\x7f");
 		}
-		editor.insertTextAtCursor(body);
-		Editor.prototype.handleInput.call(editor, "\x1b");
 	} finally {
-		editor.disableSubmit = disableSubmit;
+		setKeybindings(keybindings);
 	}
+	editor.insertTextAtCursor(body);
 	return true;
 }
